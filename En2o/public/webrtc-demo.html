@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebRTC Streaming Demo - Hollow Knight</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f0f0f0;
+        }
+        .container {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+        }
+        .video-container {
+            width: 100%;
+            height: 400px;
+            background: #000;
+            border-radius: 8px;
+            margin: 20px 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 18px;
+        }
+        .controls {
+            text-align: center;
+            margin: 20px 0;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin: 0 10px;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        button:disabled {
+            background: #cccccc;
+            cursor: not-allowed;
+        }
+        .status {
+            text-align: center;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            background: #e7f3ff;
+        }
+        .info {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>WebRTC Streaming - Hollow Knight</h1>
+        
+        <div class="info">
+            <p><strong>Nota:</strong> Esta é uma demonstração do conceito de streaming WebRTC. Em uma implementação completa, 
+            isso se conectaria a um servidor de streaming na nuvem que executaria o jogo e transmitiria o vídeo em tempo real.</p>
+        </div>
+        
+        <div class="status" id="status">
+            Status: Pronto para iniciar streaming
+        </div>
+        
+        <div class="video-container" id="videoContainer">
+            <p>Área de exibição do jogo (simulada)</p>
+        </div>
+        
+        <div class="controls">
+            <button id="startButton">Iniciar Streaming</button>
+            <button id="stopButton" disabled>Parar Streaming</button>
+        </div>
+        
+        <div class="info">
+            <h3>Como funciona o streaming WebRTC:</h3>
+            <ol>
+                <li><strong>Conexão Peer-to-Peer:</strong> Estabelece uma conexão direta entre o navegador e o servidor de streaming</li>
+                <li><strong>Baixa Latência:</strong> Transmite vídeo e áudio em tempo real com latência mínima</li>
+                <li><strong>Controles em Tempo Real:</strong> Envia inputs do usuário (teclado, mouse, controle) para o servidor</li>
+                <li><strong>Streaming de Jogo:</strong> O servidor executa o jogo e transmite o vídeo de volta ao navegador</li>
+            </ol>
+        </div>
+    </div>
+
+    <script>
+        // DOM elements
+        const startButton = document.getElementById('startButton');
+        const stopButton = document.getElementById('stopButton');
+        const statusElement = document.getElementById('status');
+        const videoContainer = document.getElementById('videoContainer');
+        
+        // WebRTC variables
+        let peerConnection;
+        let dataChannel;
+        let streamer;
+        
+        // Configuration
+        const configuration = {
+            iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' }
+            ]
+        };
+        
+        // Update status message
+        function updateStatus(message) {
+            statusElement.textContent = `Status: ${message}`;
+            console.log(message);
+        }
+        
+        // Start WebRTC streaming
+        async function startStreaming() {
+            updateStatus('Iniciando conexão WebRTC...');
+            
+            try {
+                // Disable start button and enable stop button
+                startButton.disabled = true;
+                stopButton.disabled = false;
+                
+                // Create peer connection
+                peerConnection = new RTCPeerConnection(configuration);
+                
+                // Handle ICE candidates
+                peerConnection.onicecandidate = event => {
+                    if (event.candidate) {
+                        console.log('ICE candidate:', event.candidate);
+                        // In a real implementation, send to signaling server
+                    }
+                };
+                
+                // Handle connection state changes
+                peerConnection.onconnectionstatechange = () => {
+                    console.log('Connection state:', peerConnection.connectionState);
+                    updateStatus(`Estado da conexão: ${peerConnection.connectionState}`);
+                    
+                    if (peerConnection.connectionState === 'connected') {
+                        updateStatus('Conexão WebRTC estabelecida! Streaming iniciado.');
+                        showGameStream();
+                    }
+                };
+                
+                // Create data channel for game controls
+                dataChannel = peerConnection.createDataChannel('gameControls');
+                dataChannel.onopen = () => {
+                    console.log('Data channel opened');
+                    updateStatus('Canal de dados aberto. Pronto para enviar controles.');
+                    dataChannel.send(JSON.stringify({type: 'init', game: 'hollow-knight'}));
+                };
+                
+                dataChannel.onmessage = event => {
+                    console.log('Received message:', event.data);
+                };
+                
+                // Create offer (in a real implementation)
+                // const offer = await peerConnection.createOffer();
+                // await peerConnection.setLocalDescription(offer);
+                // console.log('Created offer:', offer);
+                
+                updateStatus('Conexão WebRTC configurada. Aguardando conexão...');
+                
+                // Simulate connection for demo purposes
+                setTimeout(() => {
+                    if (peerConnection.connectionState !== 'connected') {
+                        updateStatus('Conexão simulada para demonstração.');
+                        showGameStream();
+                    }
+                }, 2000);
+                
+            } catch (error) {
+                console.error('Error starting streaming:', error);
+                updateStatus(`Erro: ${error.message}`);
+                stopStreaming();
+            }
+        }
+        
+        // Show game stream (simulated)
+        function showGameStream() {
+            videoContainer.innerHTML = `
+                <div style="text-align: center; width: 100%;">
+                    <h2 style="color: white;">Streaming do Hollow Knight</h2>
+                    <p style="color: #ccc;">Conexão WebRTC estabelecida</p>
+                    <div style="margin: 20px auto; width: 80%; height: 200px; background: #222; border-radius: 8px; display: flex; align-items: center; justify-content: center;">
+                        <p style="color: #888;">Vídeo do jogo em tempo real<br><small>(Simulação para demonstração)</small></p>
+                    </div>
+                    <p style="color: #888;">Em uma implementação completa, aqui seria exibido o jogo Hollow Knight em streaming</p>
+                </div>
+            `;
+        }
+        
+        // Stop WebRTC streaming
+        function stopStreaming() {
+            updateStatus('Encerrando streaming...');
+            
+            // Close data channel
+            if (dataChannel) {
+                dataChannel.close();
+                dataChannel = null;
+            }
+            
+            // Close peer connection
+            if (peerConnection) {
+                peerConnection.close();
+                peerConnection = null;
+            }
+            
+            // Reset UI
+            videoContainer.innerHTML = '<p>Área de exibição do jogo (simulada)</p>';
+            startButton.disabled = false;
+            stopButton.disabled = true;
+            
+            updateStatus('Streaming encerrado. Pronto para iniciar novamente.');
+        }
+        
+        // Event listeners
+        startButton.addEventListener('click', startStreaming);
+        stopButton.addEventListener('click', stopStreaming);
+        
+        // Initialize
+        updateStatus('Sistema pronto. Clique em "Iniciar Streaming" para começar.');
+    </script>
+</body>
+</html>
